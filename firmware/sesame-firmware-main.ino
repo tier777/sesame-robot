@@ -104,7 +104,7 @@ Servo servos[8];
 //const int servoPins[8] = {4, 5, 6, 7, 15, 16, 17, 18};
 
 // Sesame Distro Board V1 Pinout (Legacy) — also used for a plain hand-wired ESP32 DevKit (this build)
-const int servoPins[8] = {13, 12, 14, 27, 26, 25, 33, 32};
+const int servoPins[8] = {13, 26, 14, 33, 25, 12, 27, 32};
 
 // Lolin S2 Mini Pinout
 //const int servoPins[8] = {1, 2, 4, 6, 8, 10, 13, 14};

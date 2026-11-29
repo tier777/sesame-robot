@@ -11,7 +11,7 @@
 // Серву на сборку втыкай в любой из 3, 4, 5, 6, 7, 10.
 const int servoPins[8] = {3, 4, 5, 6, 7, 10, -1, -1};
 #else
-const int servoPins[8] = {13, 12, 14, 27, 26, 25, 33, 32};
+const int servoPins[8] = {13, 26, 14, 33, 25, 12, 27, 32};
 #endif
 // канал:                  R1  R2 L1  L2  R4 R3  L3  L4
 const char *names[8] = {"R1", "R2", "L1", "L2", "R4", "R3", "L3", "L4"};
