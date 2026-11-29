@@ -19,7 +19,7 @@ Servo servos[8];
 // ESP32-C3 SuperMini, one-leg bench test: R1 (hip, id 0) on GPIO3, R3 (leg, id 5) on GPIO4; -1 = not wired
 const int servoPins[8] = {3, -1, -1, -1, -1, 4, -1, -1};
 #else
-const int servoPins[8] = {15, 2, 23, 19, 4, 16, 17, 18};  // plain ESP32 DevKit (this build)
+const int servoPins[8] = {13, 12, 14, 27, 26, 25, 33, 32};  // plain ESP32 DevKit (this build)
 #endif
 
 

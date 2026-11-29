@@ -5,7 +5,7 @@
 
 Отличия от оригинала:
 - в `firmware/sesame-firmware-main.ino` и `firmware/debugging-firmware/sesame-motor-tester.ino` включены выводы для ESP32 DevKit
-  (те же, что у оригинальной Distro Board V1 — она тоже стоит на DevKit): сервы `15, 2, 23, 19, 4, 16, 17, 18`, экран SDA 21 / SCL 22;
+  (подряд по одной стороне DevKit, от D13 к D32): сервы `13, 12, 14, 27, 26, 25, 33, 32`, экран SDA 21 / SCL 22;
 - `hardware/battery-mount/` — седло и лоток под отсек 2×AA на спину (OpenSCAD, STL, картинки);
 - `tools/flash.sh` — сборка и прошивка через `arduino-cli`.
 
@@ -126,7 +126,7 @@ STL автора выгружены «Y вверх», поэтому раму, �
 
 | Серва | 0 R1 | 1 R2 | 2 L1 | 3 L2 | 4 R4 | 5 R3 | 6 L3 | 7 L4 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| GPIO | 15 | 2 | 23 | 19 | 4 | 16 | 17 | 18 |
+| GPIO | 13 | 12 | 14 | 27 | 26 | 25 | 33 | 32 |
 
 R1, R2, L1, L2 — бёдра, R3, R4, L3, L4 — лапы. Расположение — на картинках в [build guide](docs/build-guide/README.md).
 
