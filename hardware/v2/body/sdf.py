@@ -116,10 +116,11 @@ def mesh(f: Field, lo, hi, step: float, chunk: int = 6_000_000) -> trimesh.Trime
     return m
 
 
-def drop_slivers(m: trimesh.Trimesh, min_faces: int = 20) -> trimesh.Trimesh:
-    """Убрать вырожденные осколки marching cubes (пара треугольников на стыке ячеек сетки)."""
+def drop_slivers(m: trimesh.Trimesh, min_faces: int = 20, min_volume: float = 1.0) -> trimesh.Trimesh:
+    """Убрать осколки marching cubes: вырожденные пары треугольников и «пылинки» объёмом меньше min_volume мм³
+    (их не напечатать, и они только мешают проверкам связности)."""
     parts = m.split(only_watertight=False)
     if len(parts) <= 1:
         return m
-    keep = [p for p in parts if len(p.faces) >= min_faces]
+    keep = [p for p in parts if len(p.faces) >= min_faces and abs(p.volume) >= min_volume]
     return trimesh.util.concatenate(keep) if keep else m

@@ -53,3 +53,12 @@ def _two_parts():
     v = np.vstack([big.vertices, [[5, 5, 5], [5.1, 5, 5], [5, 5.1, 5]]])
     f = np.vstack([big.faces, [[len(big.vertices), len(big.vertices) + 1, len(big.vertices) + 2]]])
     return v, f
+
+
+def test_mesh_drops_dust_by_volume():
+    import trimesh as T
+    from body import sdf as S
+    big = T.creation.icosphere(3, radius=5)
+    dust = T.creation.icosphere(2, radius=0.4)          # 320 граней, объём ~0,27 мм³
+    dust.apply_translation([20, 0, 0])
+    assert len(S.drop_slivers(T.util.concatenate([big, dust])).split(only_watertight=False)) == 1
