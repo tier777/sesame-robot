@@ -1,0 +1,73 @@
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from organic.legs import choose, coxa, stretch_geometry, tibia
+from twin import params as P
+
+BASE = P.HERE / "out_v2"
+
+
+def _digest(d):
+    return hashlib.md5((d / "geometry.json").read_bytes()).hexdigest()
+
+
+@pytest.fixture(scope="module")
+def stretched(tmp_path_factory):
+    out = tmp_path_factory.mktemp("legs")
+    before = (_digest(P.HERE / "out"), _digest(BASE))
+    g = stretch_geometry(BASE, coxa_mm=50.0, tibia_mm=63.0, out_dir=out)
+    return g, out, before
+
+
+def test_lengths(stretched):
+    g, out, _ = stretched
+    for hip, foot in (("R1", "R3"), ("L2", "L4")):
+        assert coxa(g, hip) == pytest.approx(50.0, abs=0.3)
+        assert tibia(out, g, foot) == pytest.approx(63.0, abs=1.0)
+
+
+def test_knee_servo_moves_with_knee(stretched):
+    g, _, _ = stretched
+    base = json.loads((BASE / "geometry.json").read_text())
+    for foot in ("R3", "L4"):
+        rel_new = np.array(g["servos"][foot]["case_center_mm"]) - g["joints"][foot]["anchor_mm"]
+        rel_old = np.array(base["servos"][foot]["case_center_mm"]) - base["joints"][foot]["anchor_mm"]
+        assert np.allclose(rel_new, rel_old, atol=0.2)
+
+
+def test_femur_volume_scales(stretched):
+    g, _, _ = stretched
+    base = json.loads((BASE / "geometry.json").read_text())
+    ratio = g["links"]["femur_R1"]["printed_volume_cm3"] / base["links"]["femur_R1"]["printed_volume_cm3"]
+    assert ratio == pytest.approx(50.0 / 37.7, rel=0.15)
+
+
+def test_base_untouched(stretched):
+    _, _, before = stretched
+    assert before == (_digest(P.HERE / "out"), _digest(BASE))
+
+
+def _row(c, t, **kw):
+    r = {"coxa": c, "tibia": t, "fell": False, "knee_mean_stand_pct": 20, "knee_mean_walk_pct": 30,
+         "stall_s": 0.0, "collisions": 0, "margin_stand_mm": 55}
+    r.update(kw)
+    return r
+
+
+def test_choose_longest_passing():
+    rows = [_row(38, 47), _row(44, 63), _row(50, 63), _row(50, 71, knee_mean_stand_pct=55), _row(44, 71, fell=True)]
+    assert (choose(rows)["coxa"], choose(rows)["tibia"]) == (50, 63)
+
+
+def test_choose_rejects_collisions_and_stall():
+    rows = [_row(38, 47), _row(44, 55, collisions=2), _row(38, 55, stall_s=0.4)]
+    assert (choose(rows)["coxa"], choose(rows)["tibia"]) == (38, 47)
+
+
+def test_choose_none_passing_keeps_current():
+    rows = [_row(44, 55, fell=True)]
+    c = choose(rows)
+    assert c["coxa"] == pytest.approx(37.7) and "ни один" in c["why"]
