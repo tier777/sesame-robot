@@ -2,6 +2,7 @@
 # Двойник целиком: геометрия → калибровка → позы прошивки → симуляция → отчёт и видео.
 #   bash hardware/v2/tools/twin.sh        — корпус автора (v1), результаты в twin/out
 #   bash hardware/v2/tools/twin.sh v2     — рама v2 из body/out, результаты в twin/out_v2
+#   bash hardware/v2/tools/twin.sh v3     — ноги 50/71 и корпус v3 из organic/out, результаты в twin/out_v3
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ ! -x .venv/bin/python ]; then

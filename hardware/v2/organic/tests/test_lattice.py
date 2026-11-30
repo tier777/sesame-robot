@@ -49,3 +49,34 @@ def test_open_fraction_and_connected(pts):
     assert len(m.split(only_watertight=False)) == 1
     full = 4 * np.pi * R ** 2 * 2.6
     assert 0.20 < m.volume / full < 0.55
+
+
+def test_drop_islands():
+    from organic.lattice import drop_islands
+    big = lambda p: np.linalg.norm(p, axis=1) - 10.0
+    small = lambda p: np.linalg.norm(p - np.array([20.0, 0, 0]), axis=1) - 2.0
+    f = drop_islands(lambda p: np.minimum(big(p), small(p)), (-14, -14, -14), (26, 14, 14), 0.5)
+    m = mesh(f, (-14, -14, -14), (26, 14, 14), 0.25)
+    assert len(m.split(only_watertight=False)) == 1
+    assert f(np.array([[0.0, 0, 0], [9.5, 0, 0]])).max() < 0          # основное тело не тронуто
+    assert f(np.array([[20.0, 0, 0]]))[0] > 0
+
+
+def test_keep_main_drops_flakes_only():
+    from organic.lattice import keep_main
+    big = trimesh.creation.icosphere(radius=10)
+    flake = trimesh.creation.box((2, 2, 0.4))
+    flake.apply_translation([20, 0, 0])
+    m = keep_main(trimesh.util.concatenate([big, flake]))
+    assert len(m.split(only_watertight=False)) == 1 and abs(m.volume - big.volume) < 1e-6
+    chunk = trimesh.creation.box((5, 5, 5))
+    chunk.apply_translation([20, 0, 0])
+    with pytest.raises(ValueError):
+        keep_main(trimesh.util.concatenate([big, chunk]))
+
+
+def test_print_slim_watertight_or_full():
+    from organic.lattice import print_slim
+    m = trimesh.creation.icosphere(subdivisions=6, radius=20)
+    s = print_slim(m, 5000)
+    assert s.is_watertight and len(s.faces) <= 5500 and abs(s.volume - m.volume) / m.volume < 0.01

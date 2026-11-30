@@ -1,5 +1,5 @@
-"""Ворота сборки v2: прошивка не должна упираться в раме v2 там, где не упиралась в v1.
-  python -m body.gate   (сравнивает twin/out/safe_ranges.json и twin/out_v2/safe_ranges.json по записям поз)"""
+"""Ворота сборки: прошивка не должна упираться в новом корпусе там, где не упиралась в v1.
+  python -m body.gate [v2|v3]   (сравнивает twin/out/safe_ranges.json и twin/out_<вариант>/safe_ranges.json по записям поз)"""
 from __future__ import annotations
 
 import json
@@ -29,15 +29,15 @@ def new_stops(traces_dir: Path, v1_safe: dict, v2_safe: dict) -> set[tuple[str, 
     return over_range(traces_dir, v2_safe) - over_range(traces_dir, v1_safe)
 
 
-def main() -> None:
+def main(variant: str = "v2") -> None:
     load = lambda d: {k: tuple(v) for k, v in json.loads((P.HERE / d / "safe_ranges.json").read_text()).items()}
-    new = new_stops(P.HERE / "traces", load("out"), load("out_v2"))
+    new = new_stops(P.HERE / "traces", load("out"), load(f"out_{variant}"))
     if new:
         for pose, joint, a in sorted(new):
-            print(f"v2 упирается там, где v1 нет: {pose} — {joint} {a}°", file=sys.stderr)
+            print(f"{variant} упирается там, где v1 нет: {pose} — {joint} {a}°", file=sys.stderr)
         sys.exit(1)
-    print("ворота: новых упоров у v2 нет")
+    print(f"ворота: новых упоров у {variant} нет")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else "v2")

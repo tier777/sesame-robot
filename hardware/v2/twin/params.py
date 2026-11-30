@@ -160,7 +160,7 @@ def foot_direction(foot: str, fw: float) -> np.ndarray:
 
 
 def use_variant(name: str) -> None:
-    """Переключить двойник на вариант корпуса (v1 / v2) в этом процессе: OUT, батарея и все кеши."""
+    """Переключить двойник на вариант (v1 / v2 / v3 / legs_*) в этом процессе: OUT, батарея и все кеши."""
     global VARIANT, OUT, BATTERY
     VARIANT = name
     OUT = HERE / ("out" if name == "v1" else f"out_{name}")

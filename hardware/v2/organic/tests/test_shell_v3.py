@@ -72,5 +72,5 @@ def test_strength_drop(sh):
     solid, origin = S.voxels_from_field(sh.shell_field(), *sh.bounds())
     solid, _ = S.largest_component(solid)
     sup = [("ball", (x, y, 25.0), 3.0) for x, y in load().cover_screws]
-    r = solve(solid, origin, S.H, sup, [("ball", (0.0, 0.0, 50.0), 6.0, (0, -20.0, 0))])
+    r = solve(solid, origin, S.H, sup, [("ball", (0.0, 0.0, sh.TOP - 1.0), 6.0, (0, -20.0, 0))])
     assert r.vm99 <= 5.0 and r.von_mises.max() <= 15.0 and r.max_disp <= 0.5

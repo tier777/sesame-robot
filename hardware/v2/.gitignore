@@ -15,3 +15,10 @@ twin/out_v2/*.xml
 body/out/render_parts/
 twin/out_legs_*/
 organic/out/*.json
+twin/out_v3/meshes/
+twin/out_v3/logs/
+twin/out_v3/*.xml
+organic/out/twin_parts/
+organic/out/render_parts/
+organic/out/*.stl
+organic/out/*.log

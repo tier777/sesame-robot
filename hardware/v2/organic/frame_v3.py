@@ -12,7 +12,7 @@ import numpy as np
 from body import frame_v2 as F2
 from body import sdf as S
 from body.interfaces import load
-from organic.lattice import seeds, voronoi_skin
+from organic.lattice import keep_main, print_slim, seeds, voronoi_skin
 
 OUT = Path(__file__).parent / "out"
 P2 = F2.Params(walls=False)
@@ -95,7 +95,7 @@ def build(out_dir: Path = OUT, step: float = 0.2) -> dict:
     if problems:
         raise ValueError("каркас v3 не собирается:\n- " + "\n- ".join(problems))
     lo, hi = bounds()
-    frame = F2.slim(S.mesh(frame_field(), lo, hi, step), 500_000)
+    frame = print_slim(keep_main(S.mesh(frame_field(), lo, hi, step)), 500_000)
     lid = F2.slim(S.mesh(lid_field(), lo, [hi[0], hi[1], P2.bay_floor_z + 2], step), 60_000)
     for name, m in (("frame_v3", frame), ("bay_lid_v3", lid)):
         if not m.is_watertight:

@@ -47,7 +47,7 @@ def test_servos_holder_screws(v3):
 
 def test_long_leg_sweep_empty(v3):
     from body.sweep import keep_out
-    pts = _box((-44, -40, -6), (44, 40, 23), 1.0)
+    pts = _box((-46, -46, -8), (46, 46, 36), 1.0)          # вся область, где ноги могут встретить корпус
     inside = keep_out()(pts) < -1.0
     assert inside.any() and (v3.frame_field()(pts[inside]) > 0).all()
 

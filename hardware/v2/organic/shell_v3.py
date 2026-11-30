@@ -12,24 +12,25 @@ import numpy as np
 from body import sdf as S
 from body.interfaces import load
 from body.sweep import keep_out
-from organic.lattice import seeds, voronoi_skin
+from organic.lattice import drop_islands, keep_main, print_slim, seeds, voronoi_skin
 
 OUT = Path(__file__).parent / "out"
 DECK = 23.0
-TOP = 50.0
+TOP = 60.0                                  # как у крышки v1 (61): выключатель встаёт над DevKit
 HALF_Y = 18.7                               # как у крышки v1: стоит на тех же саморезах
 SKIN_T, STRUT_W = 2.6, 2.6
 RIM_H = 3.0
 OLED_CENTER = (38.6, 0.0, 37.0)            # окно экрана 23×12 в морде
 OLED_WIN = (23.0, 12.0)
 OLED_BOARD = (27.8, 27.8, 3.4)            # плата 0,96″ с зазором
-SWITCH_CENTER = (-38.6, 0.0, 40.0)         # KCD1 в вырез 19,2×13,2
+SWITCH_CENTER = (-38.6, 0.0, 49.0)         # KCD1 в вырез 19,2×13,2 на плоской задней стенке
 SWITCH_CUT = (19.2, 13.2)
 # объём электроники над декой (коробки должны остаться пустыми, вырезаются с зазором 0,8):
 # DevKit 55×28 на штырях над MPU с разъёмами серв до ~41, усилитель спереди; зарядка 32×22 у задней стенки
 ELECTRONICS = [
     (np.array([-28.0, -14.5, DECK + 0.2]), np.array([30.0, 14.5, 41.5])),
     (np.array([-38.0, -11.5, DECK + 0.2]), np.array([-5.0, 12.5, 33.5])),
+    (np.array([-36.0, -8.0, 42.0]), np.array([-14.0, 8.0, 56.0])),      # корпус KCD1 с клеммами за задней стенкой
 ]
 
 
@@ -44,16 +45,18 @@ def bounds():
 
 
 def envelope() -> S.Field:
-    """Купол над декой: скруглённый короб на весь размер деки и плоская морда спереди под экран."""
+    """Купол над декой: скруглённый короб на весь размер деки, плоская морда спереди под экран и плоская задняя
+    стенка под выключатель."""
     x0, x1 = _x_range()
     dome = S.box((x1 - x0, 2 * HALF_Y, (TOP - DECK) * 2), ((x0 + x1) / 2, 0, DECK), r=11.0)
     face = S.box((6.0, 2 * HALF_Y - 4, TOP - DECK - 6), (x1 - 3.0, 0, (DECK + TOP) / 2 - 1), r=3.0)
-    return S.difference(S.smooth_union(dome, face, 5.0), S.slab_z(DECK - 30, DECK))
+    back = S.box((6.0, 24.0, TOP - DECK - 4), (x0 + 3.0, 0, (DECK + TOP) / 2 + 0.5), r=3.0)
+    return S.difference(S.smooth_union(S.smooth_union(dome, face, 5.0), back, 5.0), S.slab_z(DECK - 30, DECK))
 
 
 def _load_points():
     pts = [np.array([x, y, DECK + 3]) for x, y in load().cover_screws]
-    pts += [np.array(OLED_CENTER), np.array(SWITCH_CENTER)]
+    pts += [np.array(OLED_CENTER), np.array(SWITCH_CENTER), np.array([0.0, 0.0, TOP])]   # макушка — удар при падении
     return np.array(pts, float)
 
 
@@ -95,13 +98,13 @@ def shell_field() -> S.Field:
     ]
     cuts += [S.box(hi - lo + 1.6, (lo + hi) / 2, r=0.5) for lo, hi in ELECTRONICS]
     cuts += [S.cylinder(0.85, 9.0, (x, y, DECK + 4)) for x, y in load().cover_screws]   # пилот M2 снизу
-    return S.difference(solid, *cuts, keep_out())
+    return drop_islands(S.difference(solid, *cuts, keep_out()), *bounds(), 0.5)
 
 
 def build(out_dir: Path = OUT, step: float = 0.2) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    m = S.mesh(shell_field(), *bounds(), step)
+    m = print_slim(keep_main(S.mesh(shell_field(), *bounds(), step)), 400_000)
     if not m.is_watertight:
         raise ValueError("shell_v3: сетка не замкнута")
     m.export(out_dir / "shell_v3.stl")
