@@ -13,7 +13,7 @@ def test_horn_fix():
 
 def test_channel_table():
     t = channel_table(INO)
-    assert t[0] == (0, "R1", 15) and t[5] == (5, "R3", 16) and len(t) == 8
+    assert t[0] == (0, "R1", 13) and t[5] == (5, "R3", 12) and len(t) == 8      # выводы по замеру проводки (b076acd)
 
 
 def test_safe_range_covers_stand_and_rest():
@@ -31,7 +31,7 @@ def test_hip_cannot_swing_into_the_body():
 def test_pictures_and_table_written():
     main([])
     assert (P.OUT / "calib" / "R1_90.png").exists()
-    assert "| 0 | R1 | 15 |" in (P.OUT / "calibration.md").read_text()
+    assert "| 0 | R1 | 13 |" in (P.OUT / "calibration.md").read_text()
 
 
 def test_cli_stop(capsys):

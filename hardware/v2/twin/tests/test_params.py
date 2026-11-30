@@ -27,7 +27,7 @@ def test_effective_fw_clamps():
 
 def test_subtrim_and_pins_from_firmware():
     assert P.parse_subtrim(INO) == [0] * 8
-    assert P.parse_pins(INO) == [15, 2, 23, 19, 4, 16, 17, 18]
+    assert P.parse_pins(INO) == [13, 26, 14, 33, 25, 12, 27, 32]
 
 
 def test_hip_forward_at_table():
