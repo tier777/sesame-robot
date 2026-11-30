@@ -29,6 +29,9 @@ def test_variant_swaps_frame(tmp_path):
     base = json.loads((P.HERE / "out" / "geometry.json").read_text())
     assert g["links"]["femur_R1"] == base["links"]["femur_R1"] and g["joints"] == base["joints"]
     assert (tmp_path / g["links"]["femur_R1"]["visual"]).exists()
+    import trimesh
+    # корпус в окне не должен выглядеть мятым: сетка для картинки не грубее 100 тыс. треугольников
+    assert len(trimesh.load(tmp_path / g["links"]["torso"]["visual"]).faces) >= 100_000
 
 
 def test_use_variant_switches_out_and_battery():
