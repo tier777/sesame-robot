@@ -110,6 +110,7 @@ def mesh(f: Field, lo, hi, step: float, chunk: int = 6_000_000) -> trimesh.Trime
     m = trimesh.Trimesh(verts + lo, faces[:, ::-1], process=False)
     m.merge_vertices()
     m = drop_slivers(m)
+    trimesh.repair.fix_normals(m)            # после склейки кусков — одна ориентация граней наружу
     if m.volume < 0:
         m.invert()
     return m

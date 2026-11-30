@@ -75,7 +75,11 @@ def fits(frame: S.Field, lid: S.Field, p=None) -> list[str]:
 def overhang_patches(mesh: trimesh.Trimesh, bed_z: float) -> float:
     """Печать декой вниз: грани, смотрящие в работе вверх (ниже стола), в печати смотрят вниз.
     Возвращает наибольшую ширину такого участка (меньшую сторону габарита), мм — это длина моста."""
-    up = (mesh.face_normals[:, 2] > np.cos(np.radians(45))) & (mesh.triangles_center[:, 2] < bed_z - 0.1)
+    # нормали считаем по самим треугольникам: закешированные у сетки бывают устаревшими после правок ориентации
+    normals, valid = trimesh.triangles.normals(mesh.triangles)
+    full = np.zeros((len(mesh.faces), 3))
+    full[valid] = normals                    # вырожденные треугольники остаются с нулевой нормалью
+    up = (full[:, 2] > np.cos(np.radians(45))) & (mesh.triangles_center[:, 2] < bed_z - 0.1)
     if not up.any():
         return 0.0
     faces = np.nonzero(up)[0]

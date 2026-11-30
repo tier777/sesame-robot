@@ -35,6 +35,7 @@ class Params:
     fillet: float = 1.5                # скругления вырезов
     blend_k: float = 3.0               # плавное слияние стенок, гнёзд и деки (органика)
     bones: bool = True                 # раскосы-«кости» под гнёздами серв
+    walls: bool = True                 # коробчатые стенки отсека (v3 заменяет их сеткой-оболочкой)
     bone_r: float = 1.4                # ⌀2,8
     servo_gap: float = 0.3
     servo_wall_bottom_z: float = 15.0  # стенки гнезда сервы — до середины корпуса, ниже открыто
@@ -157,12 +158,13 @@ def sound_seats(p: Params = DEFAULT) -> dict:
             "mic": (rear_inner, rear_inner + p.mic[1] + 0.4, p.mic_z)}
 
 
-def frame_field(p: Params = DEFAULT) -> S.Field:
-    return _frame_cached(p)
+def frame_field(p: Params = DEFAULT, extra: S.Field | None = None) -> S.Field:
+    """extra — дополнительная форма (оболочка v3), вливается в раму до вырезов: посадки и зона хода остаются точными."""
+    return _frame_cached(p, extra)
 
 
 @lru_cache(maxsize=4)
-def _frame_cached(p: Params) -> S.Field:
+def _frame_cached(p: Params, extra: S.Field | None = None) -> S.Field:
     v1 = load()
     deck = _deck(p)
     bo, bi = p.bay_outer, p.bay_half
@@ -185,16 +187,20 @@ def _frame_cached(p: Params) -> S.Field:
         backstops.append(S.box((x1 - x0, dia + 3.0, zh + 0.5), ((x0 + x1) / 2, 0, zc + 0.25), r=0.4))
     servo_solids, servo_cuts = _servo_parts(p)
     bones = [S.capsule(a, b, p.bone_r) for a, b in bone_segments(p)]
-    walls = S.union(bay_walls, front, rear, *sides, *bosses, *backstops)
+    walls = S.union(bay_walls, front, rear, *sides, *bosses, *backstops) if p.walls else \
+        S.union(front, rear, *bosses, *backstops)
     cradles = S.union(*servo_solids, *bones) if bones else S.union(*servo_solids)
     shell = S.smooth_union(deck, S.smooth_union(walls, cradles, p.blend_k), p.blend_k)
+    if extra is not None:
+        shell = S.smooth_union(shell, extra, p.blend_k)
     # плавное слияние приподнимает стык над декой — срезаем всё выше деки: на ней лежит крышка, ею рама ложится на стол
     shell = S.difference(shell, S.slab_z(p.deck_top, p.deck_top + 60))
 
     cuts = list(servo_cuts)
     pocket_lo, pocket_hi = p.bay_floor_z - 3, p.deck_top - p.deck_t                        # карман отсека до низа деки
     cuts.append(S.box((2 * bi[0], 2 * bi[1], pocket_hi - pocket_lo), (0, 0, (pocket_lo + pocket_hi) / 2)))
-    cuts.append(_wall_windows(p))
+    if p.walls:
+        cuts.append(_wall_windows(p))
     for x, y in v1.cover_screws:                                                           # саморезы крышки снизу
         cuts.append(S.cylinder(p.clear / 2, 10, (x, y, p.deck_top - 2)))
         lo_z, hi_z = p.bay_floor_z - 5, p.deck_top - p.deck_t                              # колодец под отвёртку
