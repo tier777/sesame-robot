@@ -32,3 +32,23 @@ def test_keep_out_contains_femur_at_stand(field):
 
 def test_keep_out_free_at_body_center(field):
     assert field(np.array([[0.0, 0.0, 10.0]]))[0] > 0
+
+
+def test_leg_points_follow_variant_legs():
+    from body import sweep
+    from twin import params as P
+    g = lambda: P.geometry()["joints"]["R3"]
+    def reach():
+        _, foot = sweep.leg_points("R1")
+        a, k = np.array(g()["anchor_mm"]), np.array(g()["axis"])
+        rel = foot - a
+        rel -= np.outer(rel @ k, k)
+        return np.linalg.norm(rel, axis=1).max()
+    P.use_variant("v2")
+    short = reach()
+    P.use_variant("legs_best")
+    try:
+        long = reach()
+    finally:
+        P.use_variant("v1")
+    assert long > short + 15

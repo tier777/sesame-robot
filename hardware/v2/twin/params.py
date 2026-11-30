@@ -170,7 +170,8 @@ def use_variant(name: str) -> None:
     _foot_tip.cache_clear()
     import sys
     for mod, names in (("twin.model", ("_compiled",)),
-                       ("twin.calibrate", ("safe_range", "_occupancy", "_moving_points"))):
+                       ("twin.calibrate", ("safe_range", "_occupancy", "_moving_points")),
+                       ("body.sweep", ("leg_points", "keep_out"))):
         if mod in sys.modules:
             for n in names:
                 getattr(sys.modules[mod], n).cache_clear()

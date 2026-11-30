@@ -11,7 +11,6 @@ from scipy.ndimage import distance_transform_edt
 
 from body.sdf import Field, from_grid
 from twin import params as P
-from twin.calibrate import _link_meshes
 
 TRACES = P.HERE / "traces"
 REGION = (np.array([-46.0, -46.0, -8.0]), np.array([46.0, 46.0, 36.0]))   # где вообще может быть рама
@@ -45,8 +44,10 @@ def commanded_ranges(traces_dir: Path = TRACES) -> dict[str, tuple[int, int]]:
 def leg_points(hip: str) -> tuple[np.ndarray, np.ndarray]:
     """Точки поверхности бедра и лапы этой ноги в позе сборки (stand), мм."""
     out = []
+    g = P.geometry()
     for link in (f"femur_{hip}", f"foot_{FOOT_OF[hip]}"):
-        mesh = trimesh.util.concatenate(_link_meshes(link))
+        # сетка звена текущего варианта двойника: у вариантов с другими ногами (legs_best) она своя, не из STEP
+        mesh = trimesh.load(P.OUT / g["links"][link]["visual"])
         pts, _ = trimesh.sample.sample_surface_even(mesh, SAMPLES, seed=2)
         out.append(np.vstack([pts, mesh.vertices[:: max(1, len(mesh.vertices) // SAMPLES)]]))
     return out[0], out[1]
