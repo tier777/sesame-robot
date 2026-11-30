@@ -12,3 +12,4 @@ pytest
 fast-simplification
 scikit-image
 shapely
+pyamg

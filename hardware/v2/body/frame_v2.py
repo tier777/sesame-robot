@@ -32,7 +32,10 @@ class Params:
     wall: float = 1.6
     deck_top: float = 23.0
     deck_t: float = 2.0
-    fillet: float = 1.5
+    fillet: float = 1.5                # скругления вырезов
+    blend_k: float = 3.0               # плавное слияние стенок, гнёзд и деки (органика)
+    bones: bool = True                 # раскосы-«кости» под гнёздами серв
+    bone_r: float = 1.4                # ⌀2,8
     servo_gap: float = 0.3
     servo_wall_bottom_z: float = 15.0  # стенки гнезда сервы — до середины корпуса, ниже открыто
     flange: tuple = (32.1, 12.4)       # фланец MG90S
@@ -40,7 +43,7 @@ class Params:
     pilot: float = 1.7                 # саморез M2 в пластик
     clear: float = 2.3                 # проход M2
     keep_out_margin: float = 1.5
-    window_threshold: float = 0.3
+    window_threshold: float = 0.45       # с костями стенки отсека можно облегчить сильнее
     # платы (до замера — с запасом)
     charger: tuple = (32.0, 22.0, 8.0)     # LX-USC-V2 (IP2326), USB-C назад в окно крышки
     bms: tuple = (46.0, 22.0, 5.0)         # плата защиты 2S, лежит на держателе в отсеке
@@ -127,6 +130,22 @@ def _deck(p: Params) -> S.Field:
     return S.union(body, *tabs)
 
 
+def bone_segments(p: Params = DEFAULT) -> list[tuple]:
+    """Раскосы под гнёздами серв: с обоих концов гнезда от низа наружной стенки наискосок к низу стенки отсека.
+    Превращают вынос деки с сервой из консоли в треугольник; наклон ≥ 45°, печатаются без поддержек."""
+    if not p.bones:
+        return []
+    out = []
+    for s in load().servos.values():
+        lo, hi = s.body_lo - p.servo_gap, s.body_hi + p.servo_gap
+        side = np.sign((lo[1] + hi[1]) / 2)
+        y_out = side * (max(abs(lo[1]), abs(hi[1])) + p.wall - p.bone_r)
+        y_in = side * p.bay_outer[1]
+        for x in (lo[0] - p.wall / 2, hi[0] + p.wall / 2):
+            out.append(((x, y_out, p.servo_wall_bottom_z + p.bone_r), (x, y_in, p.bay_floor_z + p.bone_r)))
+    return out
+
+
 def sound_seats(p: Params = DEFAULT) -> dict:
     """Гнёзда звука вдоль X: (x сзади, x спереди, z центра). Динамик — вплотную к передней стенке изнутри,
     микрофон — вплотную к задней стенке изнутри."""
@@ -165,7 +184,10 @@ def _frame_cached(p: Params) -> S.Field:
         x0, x1 = (xb - 1.5, xb) if name == "speaker" else (xf, xf + 1.5)
         backstops.append(S.box((x1 - x0, dia + 3.0, zh + 0.5), ((x0 + x1) / 2, 0, zc + 0.25), r=0.4))
     servo_solids, servo_cuts = _servo_parts(p)
-    shell = S.smooth_union(deck, S.union(bay_walls, front, rear, *sides, *bosses, *backstops, *servo_solids), p.fillet)
+    bones = [S.capsule(a, b, p.bone_r) for a, b in bone_segments(p)]
+    walls = S.union(bay_walls, front, rear, *sides, *bosses, *backstops)
+    cradles = S.union(*servo_solids, *bones) if bones else S.union(*servo_solids)
+    shell = S.smooth_union(deck, S.smooth_union(walls, cradles, p.blend_k), p.blend_k)
     # плавное слияние приподнимает стык над декой — срезаем всё выше деки: на ней лежит крышка, ею рама ложится на стол
     shell = S.difference(shell, S.slab_z(p.deck_top, p.deck_top + 60))
 
