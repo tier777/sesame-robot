@@ -109,8 +109,8 @@ inline void runWavePose() {
 inline void runDancePose() { 
   Serial.println(F("DANCE")); 
   setFaceWithMode("dance", FACE_ANIM_LOOP); 
-  setServoAngle(R1, 90); setServoAngle(R2, 90); 
-  setServoAngle(L1, 90); setServoAngle(L2, 90); 
+  setServoAngle(R1, 135); setServoAngle(R2, 45); 
+  setServoAngle(L1, 45); setServoAngle(L2, 135); 
   setServoAngle(R4, 160); setServoAngle(R3, 160); 
   setServoAngle(L3, 10); setServoAngle(L4, 10); 
   delayWithFace(300); 
@@ -148,7 +148,7 @@ inline void runPointPose() {
   setServoAngle(L2, 90); setServoAngle(R1, 135); 
   setServoAngle(R2, 100); setServoAngle(L4, 180); 
   setServoAngle(L1, 25); setServoAngle(L3, 145);
-  setServoAngle(R4, 80); setServoAngle(R3, 170); 
+  setServoAngle(R4, 40); setServoAngle(R3, 170); 
   delayWithFace(2000); 
   runStandPose(1); 
   if (currentCommand == "point") currentCommand = "";
@@ -231,9 +231,9 @@ inline void runFreakyPose() {
   delayWithFace(200);
   setServoAngle(L1, 0);
   setServoAngle(R1, 180);
-  setServoAngle(L2, 180);
-  setServoAngle(R2, 0);
-  setServoAngle(R4, 90);
+  setServoAngle(L2, 150);
+  setServoAngle(R2, 30);
+  setServoAngle(R4, 0);
   setServoAngle(R3, 0);
   delayWithFace(200);
   for (int i = 0; i < 3; i++) {
