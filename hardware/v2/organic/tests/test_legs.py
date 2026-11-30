@@ -71,3 +71,16 @@ def test_choose_none_passing_keeps_current():
     rows = [_row(44, 55, fell=True)]
     c = choose(rows)
     assert c["coxa"] == pytest.approx(37.7) and "ни один" in c["why"]
+
+
+def test_choose_verified_falls_back_when_full_poses_fail():
+    from organic.legs import choose_verified
+    rows = [_row(50, 71, margin_stand_mm=52), _row(50, 63, margin_stand_mm=53), _row(44, 55)]
+    checked = []
+
+    def verify(c, t):
+        checked.append((c, t))
+        return [] if (c, t) == (50, 63) else ["dance"]
+    best = choose_verified(rows, verify)
+    assert (best["coxa"], best["tibia"]) == (50, 63) and checked == [(50, 71), (50, 63)]
+    assert "dance" in best["rejected"][0][1]

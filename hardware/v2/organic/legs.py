@@ -94,6 +94,40 @@ def choose(rows: list[dict]) -> dict:
     return {**best, "why": "самая длинная голень, потом бедро, из прошедших все условия"}
 
 
+def _passes(r: dict) -> bool:
+    return (not r["fell"] and r["knee_mean_stand_pct"] <= STAND_LIMIT and r["knee_mean_walk_pct"] <= WALK_LIMIT
+            and r["stall_s"] == 0 and r["collisions"] == 0 and r["margin_stand_mm"] >= MARGIN_V1 - 1)
+
+
+def choose_verified(rows: list[dict], verify) -> dict:
+    """Кандидаты быстрого перебора — от самой длинной голени и бедра — проверяются на всех позах (verify(c, t) → список
+    упавших поз); берётся первый, у которого не падает ни одна."""
+    rejected = []
+    for r in sorted((r for r in rows if _passes(r)), key=lambda r: (r["tibia"], r["coxa"]), reverse=True):
+        fell = verify(r["coxa"], r["tibia"])
+        if not fell:
+            return {**r, "why": "самая длинная голень, потом бедро, которая прошла все условия и не падает ни в одной позе",
+                    "rejected": rejected}
+        rejected.append(((r["coxa"], r["tibia"]), ", ".join(fell)))
+    return {"coxa": COXA0, "tibia": TIBIA0, "why": "ни один вариант не прошёл все позы — оставлены длины Sesame",
+            "rejected": rejected}
+
+
+def verify_all_poses(c: float, t: float) -> list[str]:
+    """Все 19 поз без видео: какие падают."""
+    from twin.simulate import run
+    name = f"legs_c{c:.0f}_t{t:.0f}"
+    stretch_geometry(P.HERE / "out_v2", c, t, P.HERE / f"out_{name}")
+    P.use_variant(name)
+    fell = []
+    for f in sorted((P.HERE / "traces").glob("*.json")):
+        if run(json.loads(f.read_text())).status != "ok":
+            fell.append(f.stem)
+    P.use_variant("v1")
+    print(f"бедро {c:.0f}, голень {t:.0f}: все позы — {'падает: ' + ', '.join(fell) if fell else 'стоит'}")
+    return fell
+
+
 def metrics(stats: dict, logs: dict) -> dict:
     """stats — PoseStats по позам (twin.report.analyze), logs — их логи."""
     walk = [n for n in stats if n.startswith(("walk", "turn"))]
@@ -145,6 +179,7 @@ def write(rows: list[dict], best: dict) -> Path:
         L.append(f"| {r['coxa']:.0f} | {r['tibia']:.0f} | {r['knee_mean_stand_pct']:.0f} | {r['knee_mean_walk_pct']:.0f} | "
                  f"{r['stall_s']:.2f} | {r['collisions']} | {r['margin_stand_mm']:.0f} | {r['height_mm']:.0f} | "
                  f"{(r['walk_mm_per_cycle'] or 0):+.0f} | {'да' if r['fell'] else 'нет'} |")
+    L += [""] + [f"- бедро {c[0]:.0f}, голень {c[1]:.0f}: на всех позах падает в {why}" for c, why in best.get("rejected", [])]
     L += ["", f"**Выбрано: бедро {best['coxa']:.0f} мм, голень {best['tibia']:.0f} мм** — {best['why']}."]
     path = OUT / "legs.md"
     path.write_text("\n".join(L) + "\n")
@@ -153,8 +188,9 @@ def write(rows: list[dict], best: dict) -> Path:
 
 
 def main() -> None:
-    rows = study()
-    best = choose(rows)
+    saved = OUT / "legs.json"
+    rows = json.loads(saved.read_text())["rows"] if saved.exists() else study()   # быстрый перебор уже был — не повторять
+    best = choose_verified(rows, verify_all_poses)
     print(f"готово: {write(rows, best)}")
     stretch_geometry(P.HERE / "out_v2", best["coxa"], best["tibia"], P.HERE / "out_legs_best")
     P.use_variant("legs_best")
