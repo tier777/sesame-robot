@@ -21,17 +21,27 @@ def print_pose(m: trimesh.Trimesh, deck_down: bool) -> trimesh.Trimesh:
     return m
 
 
-def plate_3mf(objects: dict[str, trimesh.Trimesh], path: Path, gap: float = 12.0) -> Path:
-    """Объекты в ряд по X по центру стола; каждый — отдельный объект 3MF."""
-    widths = [m.extents[0] for m in objects.values()]
-    x = BED / 2 - (sum(widths) + gap * (len(widths) - 1)) / 2
+def plate_3mf(objects: dict[str, trimesh.Trimesh], path: Path, gap: float = 12.0, cols: int | None = None) -> Path:
+    """Объекты в ряд по X по центру стола (cols — по столько в ряд, ряды по Y); каждый — отдельный объект 3MF."""
+    names = list(objects)
+    rows = [names[i:i + (cols or len(names))] for i in range(0, len(names), cols or len(names))]
+    depth = [max(objects[n].extents[1] for n in r) for r in rows]
+    y = BED / 2 + (sum(depth) + gap * (len(rows) - 1)) / 2
+    place = {}
+    for r, d in zip(rows, depth):
+        widths = [objects[n].extents[0] for n in r]
+        x = BED / 2 - (sum(widths) + gap * (len(widths) - 1)) / 2
+        for n, w in zip(r, widths):
+            place[n] = (x, y - d / 2)
+            x += w + gap
+        y -= d + gap
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
            "<resources>"]
     for i, (name, m) in enumerate(objects.items(), 1):
         m = m.copy()
-        m.apply_translation([x - m.bounds[0][0], BED / 2 - m.centroid[1], -m.bounds[0][2]])
-        x += m.extents[0] + gap
+        px, py = place[name]
+        m.apply_translation([px - m.bounds[0][0], py - m.bounds.mean(0)[1], -m.bounds[0][2]])
         xml.append(f'<object id="{i}" name="{name}" type="model"><mesh><vertices>')
         xml += [f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in m.vertices]
         xml.append("</vertices><triangles>")

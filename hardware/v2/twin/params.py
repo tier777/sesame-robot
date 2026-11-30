@@ -174,7 +174,10 @@ def use_variant(name: str) -> None:
                        ("body.sweep", ("leg_points", "keep_out")),
                        ("body.frame_v2", ("_frame_cached",)),
                        ("organic.frame_v3", ("frame_field", "_seeds")),
-                       ("organic.shell_v3", ("shell_field", "_seeds"))):
+                       ("organic.shell_v3", ("shell_field", "_seeds")),
+                       ("organic.leg_parts", ("interfaces", "foot_sweep", "torso_sweep", "femur_pads", "femur_cuts",
+                                              "femur_bones", "femur_field", "foot_field",
+                                              "print_meshes"))):
         if mod in sys.modules:
             for n in names:
                 getattr(sys.modules[mod], n).cache_clear()

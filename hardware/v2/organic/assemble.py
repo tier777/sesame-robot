@@ -1,4 +1,4 @@
-"""Двойник v3: ноги legs_best (50/71) + каркас, панцирь и крышка отсека v3 вместо корпуса v2.
+"""Двойник v3: ноги v3 (legs_v3: органические бёдра и лапы 50/71) + каркас, панцирь и крышка отсека v3 вместо корпуса v2.
   python -m organic.assemble  → twin/out_v3/geometry.json (дальше — калибровка и позы: tools/twin.sh v3)"""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import fast_simplification
 import trimesh
 
 OUT = Path(__file__).parent / "out"
-# имя детали в звене torso варианта legs_best → деталь v3
+# имя детали в звене torso варианта legs_v3 (корпус там ещё v2) → деталь v3
 REPLACE = {"frame_v2": "frame_v3", "bay_lid_v2": "bay_lid_v3", "=>[0:1:1:108]": "shell_v3"}
 # детали автора, которых в v3 нет на прежних местах: экран и выключатель стоят в панцире по-новому, платы — DevKit
 DROP = ("Display_OLED_0.96_128x64 v5:1", "OLED-128x64-0.96 v1:1", "KCD1-B2-3P-On v1:1", "S2 Mini Board_no_hdr v1:2")
@@ -36,7 +36,7 @@ def build() -> dict:
     from twin import geometry as G
     from twin import params as P
     replace = twin_parts()
-    return G.build_variant(P.HERE / "out_legs_best", replace, P.HERE / "out_v3", drop=DROP)
+    return G.build_variant(P.HERE / "out_legs_v3", replace, P.HERE / "out_v3", drop=DROP)
 
 
 if __name__ == "__main__":

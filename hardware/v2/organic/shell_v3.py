@@ -114,6 +114,9 @@ def build(out_dir: Path = OUT, step: float = 0.2) -> dict:
 
 if __name__ == "__main__":
     from twin import params as P
-    P.use_variant("legs_best")
-    r = build()
+    import sys
+    v = sys.argv[1] if len(sys.argv) > 1 else "legs_v3"
+    P.use_variant(v)
+    # legs_best — корпус по растянутым авторским ногам в out/base: его обходят кости бёдер v3 (organic.leg_parts)
+    r = build(OUT if v == "legs_v3" else OUT / "base")
     print(f"панцирь v3: {r['mesh'].volume / 1000:.1f} см³ → {r['shell']}")

@@ -1,5 +1,6 @@
 """Картинки Sesame v3 и плиты для печати (3MF на стол K1 Max).  python -m organic.render
-Каркас — декой вниз, без поддержек; крышка отсека — как стоит; панцирь — ободом на стол, древовидные поддержки."""
+Каркас — декой вниз, без поддержек; крышка отсека — как стоит; панцирь — ободом на стол, древовидные поддержки;
+бёдра — пластиной бедра на стол, лапы — плашмя обоймой на стол, обе с древовидными поддержками."""
 from __future__ import annotations
 
 import subprocess
@@ -18,6 +19,31 @@ VIEWS = {                       # камера OpenSCAD: сдвиг x,y,z, по�
     "bottom": "0,0,10,125,0,35,300",
     "shell_top": "0,0,40,40,0,210,240",
 }
+
+
+def leg_print_pose(m: trimesh.Trimesh, down) -> trimesh.Trimesh:
+    """Повернуть так, чтобы направление down смотрело в стол; длинной стороной — вдоль Y."""
+    import numpy as np
+    m = m.copy()
+    m.apply_transform(trimesh.geometry.align_vectors(np.asarray(down, float), [0, 0, -1.0]))
+    if m.extents[0] > m.extents[1]:
+        m.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 0, 1]))
+    m.apply_translation(-m.bounds[0])
+    return m
+
+
+def leg_plate(out: Path = OUT) -> Path:
+    """Восемь деталей ног: ряд бёдер (пластина бедра — верх — на столе), ряд лап (обоймой на столе)."""
+    import numpy as np
+    from organic import leg_parts as LP
+    a = LP.interfaces().knee_axis
+    objs = {}
+    for part, down in (("femur", lambda s: [0, 0, 1.0]), ("foot", lambda s: -np.array(s) * a)):
+        for hip, (knee, (sx, sy)) in LP.LEGS.items():
+            leg = hip if part == "femur" else knee
+            objs[f"{part}_v3_{leg}"] = leg_print_pose(trimesh.load(out / f"{part}_v3_{leg}.stl"),
+                                                      down([sx, sy, 1.0]))
+    return plate_3mf(objs, out / "plate_legs_v3.3mf", gap=8.0, cols=4)
 
 
 def plates(meshes: dict[str, trimesh.Trimesh], out: Path = OUT) -> list[Path]:
@@ -63,7 +89,7 @@ else {{ frame(); lid(); shell(); legs(); }}
 
 def main() -> None:
     meshes = {n: trimesh.load(OUT / f"{n}.stl") for n in PARTS}
-    for p in plates(meshes):
+    for p in [*plates(meshes), leg_plate()]:
         print(f"плита: {p.relative_to(OUT.parents[2])} ({p.stat().st_size / 1e6:.1f} МБ)")
     for p in renders():
         print(f"картинка: {p.relative_to(OUT.parent)}")

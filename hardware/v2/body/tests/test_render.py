@@ -23,3 +23,13 @@ def test_plate_has_two_objects_on_the_bed(tmp_path):
     for obj in xml.split("<object ")[1:]:
         xs = [float(v.split('"')[0]) for v in obj.split(' x="')[1:]]
         assert 0 < min(xs) and max(xs) < 300
+
+
+def test_plate_wraps_into_rows(tmp_path):
+    objs = {f"p{i}": trimesh.creation.box((60, 50, 10)) for i in range(8)}
+    path = plate_3mf(objs, tmp_path / "p.3mf", cols=4)
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("3D/3dmodel.model").decode()
+    xs = [float(v.split('"')[0]) for v in xml.split(' x="')[1:]]
+    ys = [float(v.split('"')[0]) for v in xml.split(' y="')[1:]]
+    assert 0 < min(xs) and max(xs) < 300 and 0 < min(ys) and max(ys) < 300

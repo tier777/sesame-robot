@@ -48,6 +48,8 @@ def _link_meshes(link: str):
     import trimesh
     from twin import geometry as G
     g = P.geometry()
+    if "part_meshes" in g["links"][link]:      # звено из новых деталей (organic.leg_parts): части лежат готовыми
+        return [trimesh.load(P.OUT / f) for f in g["links"][link]["part_meshes"]]
     rot, origin = np.array(g["frame"]["cad_to_twin"]), np.array(g["frame"]["origin_mm"])
     names = set(g["links"][link]["parts"])
     meshes = [G._to_twin(p.mesh, rot, origin) for p in G.read_parts(P.STEP) if p.name in names]

@@ -310,6 +310,27 @@ def apply_stretch(v: np.ndarray, spec: dict) -> np.ndarray:
     return v + np.outer(s * spec["delta"], d) + np.asarray(spec["shift"], float)
 
 
+def replace_link(g: dict, out_dir: Path, link: str, parts: list[tuple[str, trimesh.Trimesh, bool]]) -> None:
+    """Звено из новых деталей (имя, сетка в координатах двойника, печатная ли): картинка, выпуклые части для
+    столкновений, замкнутые части для калибровки (part_meshes), объём печатного. Растяжение звена снимается."""
+    out_dir = Path(out_dir)
+    (out_dir / "meshes").mkdir(parents=True, exist_ok=True)
+    visual = trimesh.util.concatenate([m for _, m, _ in parts])
+    visual.export(out_dir / "meshes" / f"{link}.stl")
+    hulls, files = [], []
+    for i, (name, m, printed) in enumerate(parts):
+        f = out_dir / "meshes" / f"{link}_part{i:02d}.stl"
+        m.export(f)
+        files.append(f"meshes/{f.name}")
+        for h in _hulls(m, printed):
+            hf = out_dir / "meshes" / f"{link}_{len(hulls):02d}.stl"
+            h.export(hf)
+            hulls.append(f"meshes/{hf.name}")
+    g["links"][link] = {"parts": [n for n, _, _ in parts], "visual": f"meshes/{link}.stl", "hulls": hulls,
+                        "part_meshes": files,
+                        "printed_volume_cm3": round(sum(abs(m.volume) for _, m, p in parts if p) / 1000, 3)}
+
+
 def build_variant(base: Path, replace: dict[str, Path], out_dir: Path, drop=()) -> dict:
     """Геометрия с заменёнными деталями корпуса: в звене torso детали из replace (имя в STEP → STL в координатах
     двойника) меняются на новые, детали из drop убираются. Остальные звенья, суставы и сервы — как в base."""
@@ -320,7 +341,7 @@ def build_variant(base: Path, replace: dict[str, Path], out_dir: Path, drop=()) 
     for link, info in g["links"].items():
         if link == "torso":
             continue
-        for f in [info["visual"], *info["hulls"]]:
+        for f in [info["visual"], *info["hulls"], *info.get("part_meshes", [])]:
             shutil.copy(base / f, out_dir / f)
     rot, origin = np.array(g["frame"]["cad_to_twin"]), np.array(g["frame"]["origin_mm"])
     keep = [n for n in g["links"]["torso"]["parts"] if n not in replace and n not in drop]

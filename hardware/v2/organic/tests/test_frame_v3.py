@@ -9,7 +9,7 @@ from twin import params as P
 
 @pytest.fixture(scope="module", autouse=True)
 def long_legs():
-    P.use_variant("legs_best")
+    P.use_variant("legs_v3")
     yield
     P.use_variant("v1")
 

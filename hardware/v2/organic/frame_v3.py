@@ -1,6 +1,6 @@
 """Каркас Sesame v3: функциональное ядро рамы v2.1 (дека, гнёзда серв с костями, бобышки, гнёзда звука, места плат)
 без коробчатых стенок, а вокруг — сетчатая оболочка Вороного по гладкому силуэту низа корпуса. Ячейки мельче у точек
-нагрузки (фланцы серв, саморезы), крупнее вдали. Ноги — вариант двойника legs_best (бедро 50, голень 71).
+нагрузки (фланцы серв, саморезы), крупнее вдали. Ноги — вариант двойника legs_v3 (бёдра и лапы v3, 50/71).
   python -m organic.frame_v3  → organic/out/frame_v3.stl, bay_lid_v3.stl"""
 from __future__ import annotations
 
@@ -106,7 +106,10 @@ def build(out_dir: Path = OUT, step: float = 0.2) -> dict:
 
 if __name__ == "__main__":
     from twin import params as P
-    P.use_variant("legs_best")
-    r = build()
+    import sys
+    v = sys.argv[1] if len(sys.argv) > 1 else "legs_v3"
+    P.use_variant(v)
+    # legs_best — корпус по растянутым авторским ногам в out/base: его обходят кости бёдер v3 (organic.leg_parts)
+    r = build(OUT if v == "legs_v3" else OUT / "base")
     f, l = r["meshes"]
     print(f"каркас v3: {f.volume / 1000:.1f} см³, крышка отсека: {l.volume / 1000:.1f} см³ → {r['frame'].parent}")
