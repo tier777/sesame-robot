@@ -12,7 +12,7 @@ import numpy as np
 from body import sdf as S
 from body.interfaces import load
 from body.sweep import keep_out
-from organic.lattice import drop_islands, keep_main, print_slim, seeds, voronoi_skin
+from organic.lattice import drop_islands, keep_main, seeds, voronoi_skin
 
 OUT = Path(__file__).parent / "out"
 DECK = 23.0
@@ -22,7 +22,7 @@ SKIN_T, STRUT_W = 2.6, 2.6
 RIM_H = 3.0
 OLED_CENTER = (38.6, 0.0, 37.0)            # окно экрана 23×12 в морде
 OLED_WIN = (23.0, 12.0)
-OLED_BOARD = (27.8, 27.8, 3.4)            # плата 0,96″ с зазором
+OLED_BOARD = (27.5, 27.8, 3.4)            # плата 0,96″ (27,3 шир.) с зазором: шире — тонко у передних саморезов
 SWITCH_CENTER = (-38.6, 0.0, 49.0)         # KCD1 в вырез 19,2×13,2 на плоской задней стенке
 SWITCH_CUT = (19.2, 13.2)
 # объём электроники над декой (коробки должны остаться пустыми, вырезаются с зазором 0,8):
@@ -31,6 +31,7 @@ ELECTRONICS = [
     (np.array([-28.0, -14.5, DECK + 0.2]), np.array([30.0, 14.5, 41.5])),
     (np.array([-38.0, -11.5, DECK + 0.2]), np.array([-5.0, 12.5, 33.5])),
     (np.array([-36.0, -8.0, 42.0]), np.array([-14.0, 8.0, 56.0])),      # корпус KCD1 с клеммами за задней стенкой
+    (np.array([22.0, -6.0, 45.0]), np.array([33.3, 6.0, 51.5])),       # штырьки или провода OLED за платой (вверху)
 ]
 
 
@@ -104,7 +105,7 @@ def shell_field() -> S.Field:
 def build(out_dir: Path = OUT, step: float = 0.2) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    m = print_slim(keep_main(S.mesh(shell_field(), *bounds(), step)), 400_000)
+    m = keep_main(S.mesh(shell_field(), *bounds(), step))
     if not m.is_watertight:
         raise ValueError("shell_v3: сетка не замкнута")
     m.export(out_dir / "shell_v3.stl")

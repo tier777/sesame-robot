@@ -68,7 +68,7 @@
     "meshes/torso_21.stl",
     "meshes/torso_22.stl"
    ],
-   "printed_volume_cm3": 46.632,
+   "printed_volume_cm3": 46.513,
    "extra_parts": {
     "frame_v3": "meshes/frame_v3.stl",
     "bay_lid_v3": "meshes/bay_lid_v3.stl",

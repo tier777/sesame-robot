@@ -49,9 +49,10 @@ def voronoi_skin(envelope: Field, pts: np.ndarray, thickness: float, width: floa
     return f
 
 
-def drop_islands(f: Field, lo, hi, step: float = 0.5) -> Field:
+def drop_islands(f: Field, lo, hi, step: float = 0.5, max_drop_mm3: float = 20.0) -> Field:
     """Убрать из тела всё, что не связано с самой большой частью (висящие обрезки рёбер): связность — по сетке
-    шага step, обрезки с запасом в одну ячейку становятся пустотой; остальное поле не меняется."""
+    шага step, обрезки с запасом в одну ячейку становятся пустотой; остальное поле не меняется. Кусок крупнее
+    max_drop_mm3 — не обрезок, а оторвавшаяся деталь (держатель, рамка): ошибка."""
     from scipy.ndimage import binary_dilation, label, map_coordinates
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     axes = [np.arange(lo[i], hi[i] + step / 2, step) for i in range(3)]
@@ -60,7 +61,12 @@ def drop_islands(f: Field, lo, hi, step: float = 0.5) -> Field:
     lab, n = label(solid)
     if n <= 1:
         return f
-    main = np.argmax(np.bincount(lab.ravel())[1:]) + 1
+    sizes = np.bincount(lab.ravel())[1:]
+    main = np.argmax(sizes) + 1
+    big = [i + 1 for i, n in enumerate(sizes) if i + 1 != main and n * step ** 3 > max_drop_mm3]
+    if big:
+        c = np.argwhere(lab == big[0]).mean(0) * step + lo
+        raise ValueError(f"от тела оторвался кусок {sizes[big[0] - 1] * step ** 3:.0f} мм³ у {c.round(1)}")
     islands = binary_dilation((lab > 0) & (lab != main)) & ~binary_dilation(lab == main)
     mask = islands.astype(np.float32)
 
@@ -83,18 +89,3 @@ def keep_main(m: trimesh.Trimesh) -> trimesh.Trimesh:
             raise ValueError(f"от детали отделяется кусок {abs(p.volume):.1f} мм³ у {p.centroid.round(1)} — форма разорвана")
     return parts[0]
 
-
-def print_slim(m: trimesh.Trimesh, faces: int) -> trimesh.Trimesh:
-    """Меньше треугольников для печати (шаг 0,2 даёт миллионы): упрощение с проверкой — сетка замкнута, частей
-    столько же, объём тот же до 0,5 %. Не вышло — полная сетка."""
-    import fast_simplification
-    if len(m.faces) <= faces:
-        return m
-    v, f = fast_simplification.simplify(m.vertices, m.faces, target_reduction=1 - faces / len(m.faces))
-    s = trimesh.Trimesh(v, f)
-    s.update_faces(s.nondegenerate_faces())
-    s.remove_unreferenced_vertices()
-    s.merge_vertices()
-    ok = (s.is_watertight and abs(s.volume - m.volume) <= 0.005 * abs(m.volume)
-          and len(s.split(only_watertight=False)) == len(m.split(only_watertight=False)))
-    return s if ok else m

@@ -54,7 +54,7 @@ def test_open_fraction_and_connected(pts):
 def test_drop_islands():
     from organic.lattice import drop_islands
     big = lambda p: np.linalg.norm(p, axis=1) - 10.0
-    small = lambda p: np.linalg.norm(p - np.array([20.0, 0, 0]), axis=1) - 2.0
+    small = lambda p: np.linalg.norm(p - np.array([20.0, 0, 0]), axis=1) - 1.2          # обрезок ~7 мм³
     f = drop_islands(lambda p: np.minimum(big(p), small(p)), (-14, -14, -14), (26, 14, 14), 0.5)
     m = mesh(f, (-14, -14, -14), (26, 14, 14), 0.25)
     assert len(m.split(only_watertight=False)) == 1
@@ -75,8 +75,10 @@ def test_keep_main_drops_flakes_only():
         keep_main(trimesh.util.concatenate([big, chunk]))
 
 
-def test_print_slim_watertight_or_full():
-    from organic.lattice import print_slim
-    m = trimesh.creation.icosphere(subdivisions=6, radius=20)
-    s = print_slim(m, 5000)
-    assert s.is_watertight and len(s.faces) <= 5500 and abs(s.volume - m.volume) / m.volume < 0.01
+
+def test_drop_islands_refuses_big_parts():
+    from organic.lattice import drop_islands
+    big = lambda p: np.linalg.norm(p, axis=1) - 10.0
+    part = lambda p: np.linalg.norm(p - np.array([20.0, 0, 0]), axis=1) - 4.0
+    with pytest.raises(ValueError):
+        drop_islands(lambda p: np.minimum(big(p), part(p)), (-14, -14, -14), (26, 14, 14), 0.5)

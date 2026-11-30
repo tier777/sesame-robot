@@ -74,3 +74,18 @@ def test_strength_drop(sh):
     sup = [("ball", (x, y, 25.0), 3.0) for x, y in load().cover_screws]
     r = solve(solid, origin, S.H, sup, [("ball", (0.0, 0.0, sh.TOP - 1.0), 6.0, (0, -20.0, 0))])
     assert r.vm99 <= 5.0 and r.von_mises.max() <= 15.0 and r.max_disp <= 0.5
+
+
+def test_oled_holder_and_switch_frame_present(sh):
+    # держатель платы OLED (боковые стенки гнезда) и рамка выключателя на месте, не отвалились
+    f = sh.shell_field()
+    x1 = load().frame_mesh.bounds[1][0]
+    xb = x1 - sh.SKIN_T - sh.OLED_BOARD[2] / 2
+    yr = sh.OLED_BOARD[0] / 2 + 0.6
+    zs = np.arange(sh.OLED_CENTER[2] - 8, sh.OLED_CENTER[2] + 8, 2.0)
+    assert (f(np.array([(xb, s * yr, z) for s in (-1, 1) for z in zs])) < 0).all()
+    xs, _, zc = sh.SWITCH_CENTER
+    for y, z in ((0.0, zc + sh.SWITCH_CUT[1] / 2 + 2), (0.0, zc - sh.SWITCH_CUT[1] / 2 - 2),
+                 (sh.SWITCH_CUT[0] / 2 + 2, zc), (-sh.SWITCH_CUT[0] / 2 - 2, zc)):
+        ray = np.array([(x, y, z) for x in np.arange(xs - 6, xs + 4, 0.2)])      # сквозь заднюю стенку
+        assert (f(ray) < 0).sum() >= 8                                          # стенка не тоньше ~1,6 мм

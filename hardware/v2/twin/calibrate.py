@@ -40,7 +40,7 @@ def channel_table(ino: Path) -> list[tuple[int, str, int]]:
 PITCH_MM = 0.5
 SAMPLES = 8000
 AXIS_KEEP_OUT_MM = 5.0
-HUB_R_MM, HUB_H_MM = 6.5, 1.5      # ступица качалки лежит на бобышке вала сервы: плоскость вращения, не упор
+HUB_R_MM, HUB_H_MM = 6.5, 1.5      # колено: ступица качалки лежит на бобышке вала сервы — плоскость вращения, не упор
 
 
 def _link_meshes(link: str):
@@ -91,7 +91,7 @@ def _moving_points(joint: str) -> np.ndarray:
     rel = pts - np.array(j["anchor_mm"])
     axis = np.array(j["axis"])
     radial = np.linalg.norm(rel - np.outer(rel @ axis, axis), axis=1)
-    hub = (radial < HUB_R_MM) & (np.abs(rel @ axis) < HUB_H_MM)
+    hub = (radial < HUB_R_MM) & (np.abs(rel @ axis) < HUB_H_MM) & (joint not in P.HIPS)   # у бедра рядом панцирь
     return pts[(radial > AXIS_KEEP_OUT_MM) & ~hub]
 
 
