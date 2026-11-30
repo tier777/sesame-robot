@@ -38,3 +38,18 @@ def test_from_grid_matches_source():
 
 def test_slab_z():
     assert slab_z(1, 2)(np.array([[0, 0, 1.5]]))[0] < 0 and slab_z(1, 2)(np.array([[0, 0, 3]]))[0] > 0
+
+
+def test_mesh_drops_slivers():
+    import trimesh as T
+    from body import sdf as S
+    m = T.Trimesh(*_two_parts())
+    cleaned = S.drop_slivers(m, min_faces=20)
+    assert len(cleaned.split(only_watertight=False)) == 1
+
+
+def _two_parts():
+    big = __import__("trimesh").creation.icosphere(2)
+    v = np.vstack([big.vertices, [[5, 5, 5], [5.1, 5, 5], [5, 5.1, 5]]])
+    f = np.vstack([big.faces, [[len(big.vertices), len(big.vertices) + 1, len(big.vertices) + 2]]])
+    return v, f

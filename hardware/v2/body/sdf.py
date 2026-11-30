@@ -109,6 +109,16 @@ def mesh(f: Field, lo, hi, step: float, chunk: int = 6_000_000) -> trimesh.Trime
     verts, faces, _, _ = marching_cubes(vol, level=-1e-4 * step, spacing=(step, step, step))
     m = trimesh.Trimesh(verts + lo, faces[:, ::-1], process=False)
     m.merge_vertices()
+    m = drop_slivers(m)
     if m.volume < 0:
         m.invert()
     return m
+
+
+def drop_slivers(m: trimesh.Trimesh, min_faces: int = 20) -> trimesh.Trimesh:
+    """Убрать вырожденные осколки marching cubes (пара треугольников на стыке ячеек сетки)."""
+    parts = m.split(only_watertight=False)
+    if len(parts) <= 1:
+        return m
+    keep = [p for p in parts if len(p.faces) >= min_faces]
+    return trimesh.util.concatenate(keep) if keep else m
