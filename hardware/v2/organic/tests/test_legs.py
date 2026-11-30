@@ -38,6 +38,20 @@ def test_knee_servo_moves_with_knee(stretched):
         assert np.allclose(rel_new, rel_old, atol=0.2)
 
 
+def test_femur_knee_pocket_rigid(stretched):
+    # гнездо сервы колена в бедре едет целиком вместе с осью колена, не растягивается (иначе лапа задевает его)
+    import trimesh
+    g, out, _ = stretched
+    base = json.loads((BASE / "geometry.json").read_text())
+    for hip, foot in (("R1", "R3"), ("L2", "L4")):
+        old = trimesh.load(BASE / base["links"][f"femur_{hip}"]["visual"]).vertices
+        new = trimesh.load(out / g["links"][f"femur_{hip}"]["visual"]).vertices
+        shift = np.array(g["joints"][foot]["anchor_mm"]) - base["joints"][foot]["anchor_mm"]
+        near = np.linalg.norm(old - base["joints"][foot]["anchor_mm"], axis=1) < 15.0
+        assert near.sum() > 100
+        assert np.allclose(new[near] - old[near], shift, atol=0.2)
+
+
 def test_femur_volume_scales(stretched):
     g, _, _ = stretched
     base = json.loads((BASE / "geometry.json").read_text())
@@ -84,3 +98,24 @@ def test_choose_verified_falls_back_when_full_poses_fail():
     best = choose_verified(rows, verify)
     assert (best["coxa"], best["tibia"]) == (50, 63) and checked == [(50, 71), (50, 63)]
     assert "dance" in best["rejected"][0][1]
+
+
+def test_stretched_links_marked(stretched):
+    g, _, _ = stretched
+    assert all("stretch" in g["links"][f"femur_{h}"] for h in P.HIPS)
+    assert all("stretch" in g["links"][f"foot_{f}"] for f in ("R3", "R4", "L3", "L4"))
+
+
+def test_calibration_uses_stretched_meshes():
+    # калибровка (упоры) должна видеть удлинённые бедро и лапу, а не детали из STEP
+    import trimesh
+    from twin import calibrate as C
+    P.use_variant("legs_best")
+    try:
+        g = P.geometry()
+        for link in ("femur_R1", "foot_R3"):
+            vis = trimesh.load(P.OUT / g["links"][link]["visual"])
+            got = trimesh.util.concatenate(C._link_meshes(link))
+            assert np.allclose(got.bounds, vis.bounds, atol=0.3)
+    finally:
+        P.use_variant("v1")

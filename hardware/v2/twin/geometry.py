@@ -301,9 +301,18 @@ def build(step: Path, out_dir: Path) -> dict:
     return geom
 
 
-def build_variant(base: Path, replace: dict[str, Path], out_dir: Path) -> dict:
+def apply_stretch(v: np.ndarray, spec: dict) -> np.ndarray:
+    """Растяжение звена из geometry.json ("stretch", пишет organic.legs): вершины с проекцией на direction от t0 до t1
+    сдвигаются линейно от 0 до delta, дальше t1 — на delta целиком; потом всё — на shift."""
+    d = np.asarray(spec["direction"], float)
+    t = (v - np.asarray(spec["origin"], float)) @ d
+    s = np.clip((t - spec["t0"]) / max(spec["t1"] - spec["t0"], 1e-6), 0, 1)
+    return v + np.outer(s * spec["delta"], d) + np.asarray(spec["shift"], float)
+
+
+def build_variant(base: Path, replace: dict[str, Path], out_dir: Path, drop=()) -> dict:
     """Геометрия с заменёнными деталями корпуса: в звене torso детали из replace (имя в STEP → STL в координатах
-    двойника) меняются на новые. Остальные звенья, суставы и сервы — как в base."""
+    двойника) меняются на новые, детали из drop убираются. Остальные звенья, суставы и сервы — как в base."""
     import shutil
     base, out_dir = Path(base), Path(out_dir)
     g = json.loads((base / "geometry.json").read_text())
@@ -314,7 +323,7 @@ def build_variant(base: Path, replace: dict[str, Path], out_dir: Path) -> dict:
         for f in [info["visual"], *info["hulls"]]:
             shutil.copy(base / f, out_dir / f)
     rot, origin = np.array(g["frame"]["cad_to_twin"]), np.array(g["frame"]["origin_mm"])
-    keep = [n for n in g["links"]["torso"]["parts"] if n not in replace]
+    keep = [n for n in g["links"]["torso"]["parts"] if n not in replace and n not in drop]
     parts = [(p.name, _to_twin(p.mesh, rot, origin)) for p in read_parts(Path(__file__).resolve().parents[3] /
              "hardware" / "cad" / "Sesame-ESP32-v122.step") if p.name in keep]
     extra = {}
@@ -345,7 +354,10 @@ def build_variant(base: Path, replace: dict[str, Path], out_dir: Path) -> dict:
 
 if __name__ == "__main__":
     from twin import params as P
-    if P.VARIANT == "v2":
+    if P.VARIANT == "v3":
+        from organic.assemble import build as build_v3
+        g = build_v3()
+    elif P.VARIANT == "v2":
         stl = P.HERE.parent / "body" / "out"
         g = build_variant(P.HERE / "out", {"Internal-Frame:1": stl / "frame_v2.stl",
                                            "Bottom-Cover:1": stl / "bay_lid_v2.stl"}, P.OUT)

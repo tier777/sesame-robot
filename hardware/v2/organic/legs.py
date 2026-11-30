@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from twin import geometry as G
 from twin import params as P
 
 OUT = Path(__file__).parent / "out"
@@ -40,11 +41,11 @@ def tibia(out_dir: Path, g: dict, foot: str) -> float:
     return float(np.linalg.norm(_tip_vec(out_dir, g, foot)))
 
 
-def _stretch(v: np.ndarray, origin, direction, t0: float, t1: float, delta: float) -> np.ndarray:
-    """Вершины с проекцией на direction от t0 до t1 сдвигаются линейно от 0 до delta, дальше t1 — на delta целиком."""
-    t = (v - origin) @ direction
-    s = np.clip((t - t0) / max(t1 - t0, 1e-6), 0, 1)
-    return v + np.outer(s * delta, direction)
+def _spec(origin, direction, t0: float, t1: float, delta: float, shift=(0.0, 0.0, 0.0)) -> dict:
+    """Растяжение звена (twin.geometry.apply_stretch): вершины с проекцией на direction от t0 до t1 сдвигаются линейно
+    от 0 до delta, дальше t1 — на delta целиком; потом всё звено — на shift."""
+    return {"origin": np.round(origin, 4).tolist(), "direction": np.round(direction, 6).tolist(), "t0": round(t0, 4),
+            "t1": round(t1, 4), "delta": round(delta, 4), "shift": np.round(shift, 4).tolist()}
 
 
 def stretch_geometry(base: Path, coxa_mm: float, tibia_mm: float, out_dir: Path) -> dict:
@@ -60,20 +61,23 @@ def stretch_geometry(base: Path, coxa_mm: float, tibia_mm: float, out_dir: Path)
         u = np.array([*(k - a)[:2], 0.0])
         u /= np.linalg.norm(u)
         dc = coxa_mm - float(np.linalg.norm((k - a)[:2]))
-        t_knee = float((k - a) @ u)
         # голень: тянется часть за сервой колена, вдоль направления на кончик лапы
         tip = _tip_vec(base, g, foot)
         w = tip / np.linalg.norm(tip)
         dt = tibia_mm - float(np.linalg.norm(tip))
         sc = np.array(g["servos"][foot]["case_center_mm"])
+        # бедро: тянется перемычка между качалкой бедра и гнездом сервы колена; гнездо едет целиком
+        t_pocket = max(float((sc - a) @ u) - max(g["servos"][foot]["case_size_mm"]) / 2 - 1.0, 9.0)
         t_servo = float((sc - k) @ w) + max(g["servos"][foot]["case_size_mm"]) / 2
-        for link, fn in ((f"femur_{hip}", lambda v: _stretch(v, a, u, 8.0, t_knee, dc)),
-                         (f"foot_{foot}", lambda v: _stretch(v, k, w, t_servo, float(np.linalg.norm(tip)), dt) + u * dc)):
+        specs = {f"femur_{hip}": _spec(a, u, 8.0, t_pocket, dc),
+                 f"foot_{foot}": _spec(k, w, t_servo, float(np.linalg.norm(tip)), dt, u * dc)}
+        for link, spec in specs.items():
             info = g["links"][link]
             for f in [info["visual"], *info["hulls"]]:
                 m = trimesh.load(base / f)
-                m.vertices = fn(m.vertices)
+                m.vertices = G.apply_stretch(m.vertices, spec)
                 m.export(out_dir / f)
+            info["stretch"] = spec          # калибровка растягивает так же детали из STEP
         g["links"][f"femur_{hip}"]["printed_volume_cm3"] *= coxa_mm / COXA0
         g["links"][f"foot_{foot}"]["printed_volume_cm3"] *= tibia_mm / TIBIA0
         jk["anchor_mm"] = (k + u * dc).round(4).tolist()
@@ -192,10 +196,9 @@ def main() -> None:
     rows = json.loads(saved.read_text())["rows"] if saved.exists() else study()   # быстрый перебор уже был — не повторять
     best = choose_verified(rows, verify_all_poses)
     print(f"готово: {write(rows, best)}")
-    stretch_geometry(P.HERE / "out_v2", best["coxa"], best["tibia"], P.HERE / "out_legs_best")
-    P.use_variant("legs_best")
-    from twin import pipeline
-    pipeline.main()
+    # ноги v3 — из params_v3: после перебора позы прошивки поправлены под самые длинные 50/71 (organic.poses)
+    from organic import params_v3 as V3
+    stretch_geometry(P.HERE / "out_v2", V3.COXA_MM, V3.TIBIA_MM, P.HERE / "out_legs_best")
 
 
 if __name__ == "__main__":

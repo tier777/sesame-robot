@@ -40,6 +40,7 @@ def channel_table(ino: Path) -> list[tuple[int, str, int]]:
 PITCH_MM = 0.5
 SAMPLES = 8000
 AXIS_KEEP_OUT_MM = 5.0
+HUB_R_MM, HUB_H_MM = 6.5, 1.5      # ступица качалки лежит на бобышке вала сервы: плоскость вращения, не упор
 
 
 def _link_meshes(link: str):
@@ -50,6 +51,9 @@ def _link_meshes(link: str):
     rot, origin = np.array(g["frame"]["cad_to_twin"]), np.array(g["frame"]["origin_mm"])
     names = set(g["links"][link]["parts"])
     meshes = [G._to_twin(p.mesh, rot, origin) for p in G.read_parts(P.STEP) if p.name in names]
+    spec = g["links"][link].get("stretch")
+    for m in meshes if spec else ():        # удлинённое звено (organic.legs): детали растягиваются так же, как его сетка
+        m.vertices = G.apply_stretch(m.vertices, spec)
     # детали не из STEP (рама v2 и т. п.) лежат готовыми STL в координатах двойника
     meshes += [trimesh.load(P.OUT / f) for f in g["links"][link].get("extra_parts", {}).values()]
     return meshes
@@ -81,12 +85,14 @@ def _moving_points(joint: str) -> np.ndarray:
     mesh = trimesh.util.concatenate([m for l in links for m in _link_meshes(l)])
     pts, _ = trimesh.sample.sample_surface_even(mesh, SAMPLES, seed=1)
     pts = np.vstack([pts, mesh.vertices])
-    # у самой оси — вал, шлиц и центральный винт качалки: они вращаются друг в друге по замыслу
+    # у самой оси — вал, шлиц и центральный винт качалки, а в плоскости шлица — ступица качалки на бобышке сервы:
+    # они вращаются друг в друге по замыслу
     j = P.geometry()["joints"][joint]
     rel = pts - np.array(j["anchor_mm"])
     axis = np.array(j["axis"])
     radial = np.linalg.norm(rel - np.outer(rel @ axis, axis), axis=1)
-    return pts[radial > AXIS_KEEP_OUT_MM]
+    hub = (radial < HUB_R_MM) & (np.abs(rel @ axis) < HUB_H_MM)
+    return pts[(radial > AXIS_KEEP_OUT_MM) & ~hub]
 
 
 def _parent_hits(joint: str, fw: float) -> np.ndarray:
